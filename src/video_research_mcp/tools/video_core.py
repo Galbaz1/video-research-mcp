@@ -64,6 +64,7 @@ def _request_contract(
         {"temperature": cfg.default_temperature} if supports_sampling(cfg.default_model) else {}
     )
     return {
+        "video_receipt_version": 1,
         "source_digest": source.digest,
         "source_revision": source.revision,
         "provider": types.__name__.removesuffix(".types"),
@@ -183,6 +184,7 @@ async def analyze_video(
     local_filepath: str = "",
     screenshot_dir: str = "",
     model: str | None = None,
+    video_receipt: dict | None = None,
 ) -> dict:
     """Analyze using exact fresh contracts; comparison bypass avoids cache I/O.
 
@@ -197,6 +199,7 @@ async def analyze_video(
         metadata_context: Original metadata text included in request identity.
         local_filepath: Original local bytes to recheck before reuse and after inference.
         screenshot_dir: Existing optional storage field.
+        video_receipt: Caller-owned telemetry retained on failure.
         model: Frozen analysis model, skipping optional secondary generation when set.
 
     Returns:
@@ -226,17 +229,20 @@ async def analyze_video(
         if cached is not None:
             cached["cached"] = True
             return _bind_source_metadata(cached, source, source_label)
-    receipt = {
+    receipt = video_receipt if video_receipt is not None else {}
+    receipt.update({
         "provider": "google", "requested_model": cfg.default_model, "thinking_level": thinking,
         "requested_processing": next(
-            (part.media_processing for part in contents.parts if part.media_processing), "STATIC"
+            (part.media_processing for part in contents.parts if part.media_processing), None
         ),
         "requested_sampling": contract["window"], "observed_coverage": "unknown",
         "model_version": None, "usage": None, "cost_usd": None,
-    }
+    })
     started = time.monotonic()
-    result = await _generate_result(contents, output_schema, cfg, thinking, receipt)
-    receipt["elapsed_seconds"] = time.monotonic() - started
+    try:
+        result = await _generate_result(contents, output_schema, cfg, thinking, receipt)
+    finally:
+        receipt["elapsed_seconds"] = time.monotonic() - started
     result["video_receipt"] = receipt
     result.pop("cached", None)
     if source.state == "fresh":

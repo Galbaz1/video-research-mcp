@@ -585,7 +585,7 @@
         },
         {
           "target_path": "docs/metrics/tool-contract-manifest.json",
-          "target_sha256": "18d9ea3ee951b9df141592456771324c3c78159f5704828c97b9f8863dd548af",
+          "target_sha256": "566e0c34099f0f98613ad7647b1a3f60abe781e9daee64977bbc8749c00203b5",
           "provenance": "Independently authored bounded local metadata/still/video extraction, original decoded PTS, source-bound supplied transcript selection and native/text transport, verified on fixed original development fixtures. No foreign code, fonts, assets, media, weights, runtime or dependencies copied/imported/installed. R200 source discovery114tools, all104priorcontractsunchanged; installed/native newtoolsOPEN.",
           "receipt_refresh": "R126 Root source integration: bind current mounted93-tool manifest/speaker registration/OCR geometry precision+simple-quadrilateral repair. Historical native failures and unit acceptance unchanged."
         },
@@ -767,7 +767,7 @@
         },
         {
           "target_path": "docs/metrics/tool-contract-manifest.json",
-          "target_sha256": "18d9ea3ee951b9df141592456771324c3c78159f5704828c97b9f8863dd548af",
+          "target_sha256": "566e0c34099f0f98613ad7647b1a3f60abe781e9daee64977bbc8749c00203b5",
           "provenance": "Independently authored bounded source crop, annotation, exact alpha mask, image preparation/conversion, local OCR geometry and durable export commitments from pinned requirements. No foreign source bodies, media, fonts, weights or executable bundled. Pillow is separately locked and receipted; local engines remain optional. R200 source discovery114tools, all104priorcontractsunchanged; installed/native newtoolsOPEN.",
           "receipt_refresh": "R126 Root source integration: bind current mounted93-tool manifest/speaker registration/OCR geometry precision+simple-quadrilateral repair. Historical native failures and unit acceptance unchanged."
         },
@@ -1009,7 +1009,7 @@
         },
         {
           "target_path": "docs/metrics/tool-contract-manifest.json",
-          "target_sha256": "18d9ea3ee951b9df141592456771324c3c78159f5704828c97b9f8863dd548af",
+          "target_sha256": "566e0c34099f0f98613ad7647b1a3f60abe781e9daee64977bbc8749c00203b5",
           "provenance": "Independently authored source-bound model vision, comparison, OCR inference and strict transformed region/crop implementation; compatible origins use bounded own HTTP exchange. No foreign source body/dependency/weight/asset transferred to core. Optional pinned Qwen process discovery is separately receipted and does not activate live provider operations. R200 source discovery114tools, all104priorcontractsunchanged; installed/native newtoolsOPEN.",
           "receipt_refresh": "R126 Root source integration: bind current mounted93-tool manifest/speaker registration/OCR geometry precision+simple-quadrilateral repair. Historical native failures and unit acceptance unchanged."
         },
@@ -1025,7 +1025,7 @@
         },
         {
           "target_path": "src/video_research_mcp/client.py",
-          "target_sha256": "04f1ce6060e0a6b326a9141934490468a4d0804e543f982e0ef1dd4df9f6fdb9",
+          "target_sha256": "a4376ebc141fbbc4b09850d3a977aa07a040c6e8861f089c571d53c48b45ecf0",
           "provenance": "Own selected-account dispatch, bounded joined transport cleanup and public integration documentation; no foreign source body/dependency/weight/asset transferred."
         },
         {
@@ -1212,7 +1212,7 @@
         },
         {
           "target_path": "docs/metrics/tool-contract-manifest.json",
-          "target_sha256": "18d9ea3ee951b9df141592456771324c3c78159f5704828c97b9f8863dd548af",
+          "target_sha256": "566e0c34099f0f98613ad7647b1a3f60abe781e9daee64977bbc8749c00203b5",
           "provenance": "Independently authored exact-source hard cuts, actual timestamped storyboards, full dHash/MFCC candidate reports and measured whole/one-sided clip/audio exports using accepted snapshot, process, PTS and manifest controls. No foreign source body, media, font, weight or executable transferred to core. Optional NumPy and Pillow grants/artifacts are separately receipted; similarity does not establish identity, speech equality or temporal ordering. R200 source discovery114tools, all104priorcontractsunchanged; installed/native newtoolsOPEN.",
           "receipt_refresh": "R126 Root source integration: bind current mounted93-tool manifest/speaker registration/OCR geometry precision+simple-quadrilateral repair. Historical native failures and unit acceptance unchanged."
         },
@@ -1304,7 +1304,7 @@
         },
         {
           "target_path": "docs/metrics/tool-contract-manifest.json",
-          "target_sha256": "18d9ea3ee951b9df141592456771324c3c78159f5704828c97b9f8863dd548af",
+          "target_sha256": "566e0c34099f0f98613ad7647b1a3f60abe781e9daee64977bbc8749c00203b5",
           "provenance": "Independently authored joint sampled-frame and continuous PCM evidence route using accepted Gemini client, snapshot, PTS and full-audio readback. Exact source-relative window labels, strict separate spoken/visible model claims, fixed transient-only attempts, terminal auth/quota, per-transmission token/byte reservations and credential redaction. Four pinned Qwen files are requirements only; no foreign transport/body/media/weight transferred. Integration contracts and measured clocks do not establish live perception quality. R200 source discovery114tools, all104priorcontractsunchanged; installed/native newtoolsOPEN.",
           "receipt_refresh": "R126 Root source integration: bind current mounted93-tool manifest/speaker registration/OCR geometry precision+simple-quadrilateral repair. Historical native failures and unit acceptance unchanged."
         }
@@ -1903,7 +1903,7 @@
         },
         {
           "target_path": "docs/metrics/tool-contract-manifest.json",
-          "target_sha256": "18d9ea3ee951b9df141592456771324c3c78159f5704828c97b9f8863dd548af",
+          "target_sha256": "566e0c34099f0f98613ad7647b1a3f60abe781e9daee64977bbc8749c00203b5",
           "provenance": "Independently authored structured AV memory and evidence retrieval with persistent revisions. R127 final source review no material findings; 31 mock-boundary tests. No foreign source or runtime copied. Actual installed four-criterion AV journey remains OPEN. R200 source discovery114tools, all104priorcontractsunchanged; installed/native newtoolsOPEN."
         }
       ]
@@ -2586,7 +2586,7 @@
         },
         {
           "target_path": "docs/metrics/tool-contract-manifest.json",
-          "target_sha256": "18d9ea3ee951b9df141592456771324c3c78159f5704828c97b9f8863dd548af",
+          "target_sha256": "566e0c34099f0f98613ad7647b1a3f60abe781e9daee64977bbc8749c00203b5",
           "provenance": "Independent optional Qwen dubbing service adapter, nine public tools over all eight mapped upstream tools/four workflows; R129 issues repaired in R131, source/mock checks only; independent repair review and actual native delivery remain OPEN. No foreign model/runtime/source assets bundled. R200 source discovery114tools, all104priorcontractsunchanged; installed/native newtoolsOPEN."
         },
         {
@@ -3116,7 +3116,7 @@
         },
         {
           "target_path": "src/video_research_mcp/tools/video.py",
-          "target_sha256": "0d32a51b32fc65759f7bde3f5efd1dbe37f2dcd180cfb722ad200aa4b864cd11",
+          "target_sha256": "11e31f529ad4cb9a5a05e108417b9d9ce8deeadb3c390ff50f2cdaa452f9549b",
           "provenance": "Independently authored Python source acquisition/metadata/owned video asset lifecycle from pinned capability requirements; no external source body, assets, model weights, executable or new dependency copied/imported/installed. Live source and media rights remain unverified."
         },
         {
@@ -3385,7 +3385,7 @@
         },
         {
           "target_path": "docs/metrics/tool-contract-manifest.json",
-          "target_sha256": "18d9ea3ee951b9df141592456771324c3c78159f5704828c97b9f8863dd548af",
+          "target_sha256": "566e0c34099f0f98613ad7647b1a3f60abe781e9daee64977bbc8749c00203b5",
           "provenance": "Independently authored SHA-bound anonymous diarization, explicit relabel/sample/registry/enrollment adapter. No foreign source bodies or model/runtime artifacts bundled. R113 source review and195mock tests; native public speaker acceptance remains OPEN. R200 source discovery114tools, all104priorcontractsunchanged; installed/native newtoolsOPEN."
         }
       ]
@@ -3414,7 +3414,7 @@
         },
         {
           "target_path": "docs/metrics/tool-contract-manifest.json",
-          "target_sha256": "18d9ea3ee951b9df141592456771324c3c78159f5704828c97b9f8863dd548af",
+          "target_sha256": "566e0c34099f0f98613ad7647b1a3f60abe781e9daee64977bbc8749c00203b5",
           "provenance": "Independently authored bounded local metadata/still/video extraction, original decoded PTS, source-bound supplied transcript selection and native/text transport, verified on fixed original development fixtures. No foreign code, fonts, assets, media, weights, runtime or dependencies copied/imported/installed. R200 source discovery114tools, all104priorcontractsunchanged; installed/native newtoolsOPEN.",
           "receipt_refresh": "R126 Root source integration: bind current mounted93-tool manifest/speaker registration/OCR geometry precision+simple-quadrilateral repair. Historical native failures and unit acceptance unchanged."
         },
@@ -3576,12 +3576,12 @@
         },
         {
           "target_path": "src/video_research_mcp/video_window_run.py",
-          "target_sha256": "4ab75745f28dbdc92c0476a4ca59b74adab9c27a6b0fea0b219f0e2d3230f304",
+          "target_sha256": "70670565a8ec63df4181697a1922baef8a07597cc30c3969accfe8ddbd0c56b2",
           "provenance": "Independently authored bounded local/YouTube window planning and canonical job continuation from pinned requirements; no external code, assets, weights or runtime copied/imported."
         },
         {
           "target_path": "src/video_research_mcp/video_window_state.py",
-          "target_sha256": "123b6d9f756a284a647553a1bd2176456f267eef1e4a5eea8e1e3f37f7679468",
+          "target_sha256": "c18857843f2a3ad863eb53ca21df87895cb8e3359ab403a713d5a1af2c4afb7f",
           "provenance": "Independently authored bounded local/YouTube window planning and canonical job continuation from pinned requirements; no external code, assets, weights or runtime copied/imported."
         },
         {
@@ -3686,7 +3686,7 @@
         },
         {
           "target_path": "docs/metrics/tool-contract-manifest.json",
-          "target_sha256": "18d9ea3ee951b9df141592456771324c3c78159f5704828c97b9f8863dd548af",
+          "target_sha256": "566e0c34099f0f98613ad7647b1a3f60abe781e9daee64977bbc8749c00203b5",
           "provenance": "R142 independently authored supplied-observation SQLiteFTS/vector/RRF/context adapter after exact pinned primary contract and MIT grant reads; route independent-implementation. No foreign code/runtime/model/asset copied or imported. Root source mounting exports104tools. Focused44tests passed; retained prior fixture/read-only repair errors. No installed/native/held-out service/quality acceptance or superiority claim. Original eight corpus criteria remain OPEN. R200 source discovery114tools, all104priorcontractsunchanged; installed/native newtoolsOPEN."
         }
       ]
@@ -3807,11 +3807,11 @@
         },
         {
           "target_path": "src/video_research_mcp/tools/video_file.py",
-          "target_sha256": "512244286546cf1d0d4da8190cc7e42b9f89f9d8067f16e90fe335e0265fa3d9"
+          "target_sha256": "64dc778923418bd181e46a63faf6115ba3741b0f11e91c20c0b7ff89c487610e"
         },
         {
           "target_path": "src/video_research_mcp/tools/video_core.py",
-          "target_sha256": "b6aa543e8ccb3f6899fdcb665ff67643344260421d91310246a0df65169b023b"
+          "target_sha256": "4f7d7adeccb59d8ff2c89ae27f2264d57db3a6db3e0400a5e08aba88eb30c944"
         }
       ]
     },
@@ -4118,7 +4118,7 @@
       "implementations": [
         {
           "target_path": "src/video_research_mcp/client.py",
-          "target_sha256": "04f1ce6060e0a6b326a9141934490468a4d0804e543f982e0ef1dd4df9f6fdb9"
+          "target_sha256": "a4376ebc141fbbc4b09850d3a977aa07a040c6e8861f089c571d53c48b45ecf0"
         },
         {
           "target_path": "src/video_research_mcp/execution_budget.py",
@@ -4134,7 +4134,7 @@
         },
         {
           "target_path": "src/video_research_mcp/tools/video.py",
-          "target_sha256": "0d32a51b32fc65759f7bde3f5efd1dbe37f2dcd180cfb722ad200aa4b864cd11"
+          "target_sha256": "11e31f529ad4cb9a5a05e108417b9d9ce8deeadb3c390ff50f2cdaa452f9549b"
         },
         {
           "target_path": "src/video_research_mcp/tools/video_plan.py",
@@ -4142,7 +4142,7 @@
         },
         {
           "target_path": "src/video_research_mcp/tools/video_execution.py",
-          "target_sha256": "0c905cc334855104bfc90bb16261e2f0b7a9e3f24aef18bfa5eac8b796120d16"
+          "target_sha256": "c6f2cf7faa3c9714fc344fff234c1f7dec90e5bac9d06aa542683431b91699be"
         },
         {
           "target_path": "docs/integrations/EXECUTION_BUDGETS.md",
@@ -4302,7 +4302,7 @@
         },
         {
           "target_path": "docs/metrics/tool-contract-manifest.json",
-          "target_sha256": "18d9ea3ee951b9df141592456771324c3c78159f5704828c97b9f8863dd548af",
+          "target_sha256": "566e0c34099f0f98613ad7647b1a3f60abe781e9daee64977bbc8749c00203b5",
           "provenance": "Independently authored bounded source crop, annotation, exact alpha mask, image preparation/conversion, local OCR geometry and durable export commitments from pinned requirements. No foreign source bodies, media, fonts, weights or executable bundled. Pillow is separately locked and receipted; local engines remain optional. R200 source discovery114tools, all104priorcontractsunchanged; installed/native newtoolsOPEN.",
           "receipt_refresh": "R126 Root source integration: bind current mounted93-tool manifest/speaker registration/OCR geometry precision+simple-quadrilateral repair. Historical native failures and unit acceptance unchanged."
         },
@@ -4538,13 +4538,13 @@
         },
         {
           "target_path": "docs/metrics/tool-contract-manifest.json",
-          "target_sha256": "18d9ea3ee951b9df141592456771324c3c78159f5704828c97b9f8863dd548af",
+          "target_sha256": "566e0c34099f0f98613ad7647b1a3f60abe781e9daee64977bbc8749c00203b5",
           "provenance": "Independently authored source-bound model vision, comparison, OCR inference and strict transformed region/crop implementation; compatible origins use bounded own HTTP exchange. No foreign source body/dependency/weight/asset transferred to core. Optional pinned Qwen process discovery is separately receipted and does not activate live provider operations. R200 source discovery114tools, all104priorcontractsunchanged; installed/native newtoolsOPEN.",
           "receipt_refresh": "R126 Root source integration: bind current mounted93-tool manifest/speaker registration/OCR geometry precision+simple-quadrilateral repair. Historical native failures and unit acceptance unchanged."
         },
         {
           "target_path": "src/video_research_mcp/client.py",
-          "target_sha256": "04f1ce6060e0a6b326a9141934490468a4d0804e543f982e0ef1dd4df9f6fdb9",
+          "target_sha256": "a4376ebc141fbbc4b09850d3a977aa07a040c6e8861f089c571d53c48b45ecf0",
           "provenance": "Own selected-account dispatch, bounded joined transport cleanup and public integration documentation; no foreign source body/dependency/weight/asset transferred."
         },
         {
@@ -4949,7 +4949,7 @@
         },
         {
           "target_path": "src/video_research_mcp/tools/video_file.py",
-          "target_sha256": "512244286546cf1d0d4da8190cc7e42b9f89f9d8067f16e90fe335e0265fa3d9",
+          "target_sha256": "64dc778923418bd181e46a63faf6115ba3741b0f11e91c20c0b7ff89c487610e",
           "provenance": "Independently authored requirements implementation; no upstream code, assets, weights or runtime copied/imported."
         },
         {
@@ -5832,7 +5832,7 @@
         },
         {
           "target_path": "src/video_research_mcp/tools/video.py",
-          "target_sha256": "0d32a51b32fc65759f7bde3f5efd1dbe37f2dcd180cfb722ad200aa4b864cd11",
+          "target_sha256": "11e31f529ad4cb9a5a05e108417b9d9ce8deeadb3c390ff50f2cdaa452f9549b",
           "provenance": "Independent scoped original-history/store implementation. Four exact pinned DeepAgents contracts and MIT grants read before writing; no foreign source, package, model, host filesystem or shell imported/copied. Selected read/write/list/glob/literal-search/automatic-manual compaction surfaces are limited to original bound sessions and derived profiles."
         },
         {
@@ -7398,12 +7398,12 @@
       "implementations": [
         {
           "target_path": "src/video_research_mcp/tools/video.py",
-          "target_sha256": "0d32a51b32fc65759f7bde3f5efd1dbe37f2dcd180cfb722ad200aa4b864cd11",
+          "target_sha256": "11e31f529ad4cb9a5a05e108417b9d9ce8deeadb3c390ff50f2cdaa452f9549b",
           "provenance": "Own-source reconciliation of pinned requirements."
         },
         {
           "target_path": "src/video_research_mcp/tools/video_file.py",
-          "target_sha256": "512244286546cf1d0d4da8190cc7e42b9f89f9d8067f16e90fe335e0265fa3d9",
+          "target_sha256": "64dc778923418bd181e46a63faf6115ba3741b0f11e91c20c0b7ff89c487610e",
           "provenance": "Own-source reconciliation of pinned requirements."
         },
         {
@@ -7438,7 +7438,7 @@
         },
         {
           "target_path": "tests/test_video_window_metadata.py",
-          "target_sha256": "e8b2302807ae1a9431447676b3206f221c73f633e83643084cef2b7a0c9527ca",
+          "target_sha256": "b9059ee3df5cb25a5086524689e1b5179c405a628346983d4d217ff5faead3a4",
           "provenance": "Own-source reconciliation of pinned requirements."
         },
         {
@@ -7576,7 +7576,7 @@
         },
         {
           "target_path": "src/video_research_mcp/tools/video_core.py",
-          "target_sha256": "b6aa543e8ccb3f6899fdcb665ff67643344260421d91310246a0df65169b023b"
+          "target_sha256": "4f7d7adeccb59d8ff2c89ae27f2264d57db3a6db3e0400a5e08aba88eb30c944"
         }
       ]
     },
@@ -7657,7 +7657,7 @@
         },
         {
           "target_path": "docs/metrics/tool-contract-manifest.json",
-          "target_sha256": "18d9ea3ee951b9df141592456771324c3c78159f5704828c97b9f8863dd548af",
+          "target_sha256": "566e0c34099f0f98613ad7647b1a3f60abe781e9daee64977bbc8749c00203b5",
           "provenance": "Own-source adaptation or independently authored requirements implementation; no external code, assets, weights or runtime copied/imported. R200 source discovery114tools, all104priorcontractsunchanged; installed/native newtoolsOPEN.",
           "receipt_refresh": "R126 Root source integration: bind current mounted93-tool manifest/speaker registration/OCR geometry precision+simple-quadrilateral repair. Historical native failures and unit acceptance unchanged."
         },
@@ -7668,7 +7668,7 @@
         },
         {
           "target_path": "src/video_research_mcp/tools/video.py",
-          "target_sha256": "0d32a51b32fc65759f7bde3f5efd1dbe37f2dcd180cfb722ad200aa4b864cd11",
+          "target_sha256": "11e31f529ad4cb9a5a05e108417b9d9ce8deeadb3c390ff50f2cdaa452f9549b",
           "provenance": "Own public metadata clarification; input names/defaults/constraints/annotations unchanged."
         },
         {

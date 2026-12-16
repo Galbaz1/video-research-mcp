@@ -57,7 +57,7 @@ def sdk_transport(clean_config):
     client.aio.models.generate_content = AsyncMock(
         return_value=types.GenerateContentResponse(
             candidates=[
-                types.Candidate(content=types.Content(parts=[types.Part(text=json.dumps(data))]))
+                types.Candidate(finish_reason="STOP", content=types.Content(parts=[types.Part(text=json.dumps(data))]))
             ],
             usage_metadata=types.GenerateContentResponseUsageMetadata(total_token_count=40),
         )
@@ -215,3 +215,16 @@ async def test_selected_model_timeout_is_single_attempt(sdk_transport):
         method.assert_awaited_once()
         assert method.call_args.kwargs["model"] == "gemini-4-hydrogen"
     optimizer.assert_not_awaited()
+
+
+@pytest.mark.parametrize("reason", ["MAX_TOKENS", "CONTINUATION", "SAFETY", None])
+async def test_bounded_valid_json_requires_successful_finish(sdk_transport, reason):
+    client, _, _, _ = sdk_transport
+    generate = client.aio.models.generate_content
+    generate.return_value.candidates[0].finish_reason = reason
+    result = await video_analyze(url=URL, execution_budget=budget(), output_schema=SCHEMA)
+    assert "error" in result and "summary" not in result and not result["retryable"]
+    assert result["execution_usage"]["measured_total_tokens"] == 40
+    assert result["video_receipt"]["usage"]["total_token_count"] == 40
+    assert generate.call_args.kwargs["config"].automatic_continuation is False
+    generate.assert_awaited_once()

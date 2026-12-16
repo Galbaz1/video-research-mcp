@@ -109,7 +109,7 @@ async def _youtube_metadata_pipeline(
     annotations=ToolAnnotations(
         readOnlyHint=False,
         destructiveHint=False,
-        idempotentHint=True,
+        idempotentHint=False,
         openWorldHint=True,
     )
 )
@@ -272,6 +272,7 @@ async def video_analyze(
         return make_tool_error(exc)
 
     result = None
+    receipt = {}
     try:
         instruction = window_instruction(instruction, window)
         limits = (
@@ -359,6 +360,7 @@ async def video_analyze(
                 output_schema=output_schema,
                 thinking_level=thinking_level,
                 use_cache=use_cache,
+                video_receipt=receipt,
                 model=model,
                 metadata_context=metadata_context,
                 local_filepath=local_filepath,
@@ -389,6 +391,8 @@ async def video_analyze(
         error = make_tool_error(exc)
         if error["retryable"]:
             error.update(retryable=False, hint="Provider outcome uncertain. Reconcile before resubmitting.")
+        if receipt:
+            error["video_receipt"] = receipt
         if isinstance(result, dict):
             for field in ("execution_usage", "video_receipt"):
                 if field in result:

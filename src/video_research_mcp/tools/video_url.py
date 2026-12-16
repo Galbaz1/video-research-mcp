@@ -137,6 +137,7 @@ def _video_content_with_metadata(
 
     video_part = types.Part(file_data=types.FileData(file_uri=url, mime_type="video/mp4"))
 
+    video_part.media_processing = types.MediaProcessing.STATIC
     if fps is not None or start_offset is not None or end_offset is not None:
         vm = types.VideoMetadata(
             fps=fps,

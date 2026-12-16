@@ -31,6 +31,7 @@ async def execute_bounded_video(
 ) -> dict:
     """Return full evidence plus reconciled usage, including failures and unknowns."""
     budget = ExecutionBudget(limits)
+    receipt = {}
     try:
         contents = bounded_contents(plan, instruction, limits)
         source = plan["remote_payloads"][0]["source"]
@@ -45,6 +46,7 @@ async def execute_bounded_video(
                 thinking_level=thinking_level,
                 model=plan["models"][0],
                 use_cache=False,
+                video_receipt=receipt,
                 local_filepath=source["path"] if local else "",
             )
         if budget.violation:
@@ -53,6 +55,8 @@ async def execute_bounded_video(
             )
     except Exception as exc:
         result = make_tool_error(exc)
+        if receipt:
+            result["video_receipt"] = receipt
         if any(call["kind"] == "generate_content" for call in budget.calls):
             result.update(retryable=False, hint="Check execution_usage before any new submission.")
     result["execution_usage"] = budget.report()

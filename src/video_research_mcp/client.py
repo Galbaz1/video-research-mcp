@@ -36,7 +36,31 @@ def _resolve_thinking_level(value: str) -> str:
 _STREAM_TIMEOUT_MS = 600_000
 
 
-async def _streamed(client: genai.Client, **request: Any) -> types.GenerateContentResponse:
+def _record_usage(response: types.GenerateContentResponse, video_receipt: dict | None) -> None:
+    """Retain the latest reported counters, even when the stream later fails."""
+    from google.genai import types
+
+    if video_receipt is not None:
+        version = getattr(response, "model_version", None)
+        usage = getattr(response, "usage_metadata", None)
+        counts = (
+            {
+                name: value
+                for name, value in usage.model_dump(exclude_none=True).items()
+                if name.endswith("_token_count") and type(value) is int and value >= 0
+            }
+            if isinstance(usage, types.GenerateContentResponseUsageMetadata)
+            else {}
+        )
+        video_receipt.update(
+            model_version=version if isinstance(version, str) and version else None,
+            usage=counts or None,
+        )
+
+
+async def _streamed(
+    client: genai.Client, video_receipt: dict | None, **request: Any
+) -> types.GenerateContentResponse:
     """Collect visible text and provider metadata across the full stream."""
     from google.genai import types
 
@@ -64,6 +88,8 @@ async def _streamed(client: genai.Client, **request: Any) -> types.GenerateConte
         if deadline.expired():
             raise TimeoutError("Gemini stream deadline exceeded; provider outcome unknown") from exc
         raise
+    finally:
+        _record_usage(response, video_receipt)
     response.candidates = [
         types.Candidate(
             finish_reason=finish_reason,
@@ -186,6 +212,7 @@ class GeminiClient:
             )
             response = await _streamed(
                 client,
+                video_receipt,
                 model=resolved_model,
                 contents=contents,
                 config=config,
@@ -204,39 +231,24 @@ class GeminiClient:
 
             response = await (request() if single_submission.get() else with_retry(request))
 
-        if video_receipt is not None:
-            version = getattr(response, "model_version", None)
-            usage = getattr(response, "usage_metadata", None)
-            counts = (
-                {
-                    name: value
-                    for name, value in usage.model_dump(exclude_none=True).items()
-                    if name.endswith("_token_count") and type(value) is int and value >= 0
-                }
-                if isinstance(usage, types.GenerateContentResponseUsageMetadata)
-                else {}
-            )
-            video_receipt.update(
-                model_version=version if isinstance(version, str) and version else None,
-                usage=counts or None,
-            )
-
-        if stream and budget is None:
-            candidate = response.candidates[0]
+        if budget or not stream:
+            _record_usage(response, video_receipt)
+        if stream:
+            candidate = response.candidates[0] if response.candidates else None
             feedback = response.prompt_feedback
             blocked = feedback.block_reason if feedback else None
             if blocked and blocked != types.BlockedReason.BLOCKED_REASON_UNSPECIFIED:
                 raise ValueError(f"Gemini blocked the stream: {blocked.value}")
-            if candidate.finish_reason != types.FinishReason.STOP:
-                reason = candidate.finish_reason or "no finish reason"
+            if not candidate or candidate.finish_reason != types.FinishReason.STOP:
+                reason = (candidate and candidate.finish_reason) or "no finish reason"
                 raise ValueError(f"Gemini stream incomplete: {reason}")
-            if not candidate.content.parts[0].text:
-                raise ValueError("Gemini stream stopped without visible output")
 
         # Strip thinking parts — only return user-visible text
         content = response.candidates[0].content if response.candidates else None
         parts = (content.parts or []) if content else []
         text_parts = [p.text for p in parts if p.text and not getattr(p, "thought", False)]
+        if stream and not text_parts:
+            raise ValueError("Gemini stream stopped without visible output")
         return "\n".join(text_parts) if text_parts else (response.text or "")
 
     @classmethod

@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-16T08:50:42.409860+00:00",
+  "generated_at": "2026-12-16T09:03:10.508001+00:00",
   "tool_count": 120,
   "tools": [
     {
@@ -29974,7 +29974,7 @@
         "title": null,
         "read_only_hint": false,
         "destructive_hint": false,
-        "idempotent_hint": true,
+        "idempotent_hint": false,
         "open_world_hint": true
       },
       "parameters": {
