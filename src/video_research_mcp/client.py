@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import os
@@ -35,23 +36,67 @@ def _resolve_thinking_level(value: str) -> str:
 _STREAM_TIMEOUT_MS = 600_000
 
 
-async def _streamed(client: genai.Client, **request: Any) -> types.GenerateContentResponse:
-    """Collect a streamed generation into one response with its visible text joined."""
+def _record_usage(response: types.GenerateContentResponse, video_receipt: dict | None) -> None:
+    """Retain the latest reported counters, even when the stream later fails."""
     from google.genai import types
 
-    last, text = None, []
-    async for chunk in await client.aio.models.generate_content_stream(**request):
-        last = chunk
-        content = chunk.candidates[0].content if chunk.candidates else None
-        for part in (content.parts or []) if content else []:
-            if part.text and not getattr(part, "thought", False):
-                text.append(part.text)
-    if last is None:
-        raise ValueError("Gemini returned an empty stream")
-    if last.candidates:
-        joined = types.Part(text="".join(text))
-        last.candidates[0].content = types.Content(role="model", parts=[joined])
-    return last
+    if video_receipt is not None:
+        version = getattr(response, "model_version", None)
+        usage = getattr(response, "usage_metadata", None)
+        counts = (
+            {
+                name: value
+                for name, value in usage.model_dump(exclude_none=True).items()
+                if name.endswith("_token_count") and type(value) is int and value >= 0
+            }
+            if isinstance(usage, types.GenerateContentResponseUsageMetadata)
+            else {}
+        )
+        video_receipt.update(
+            model_version=version if isinstance(version, str) and version else None,
+            usage=counts or None,
+        )
+
+
+async def _streamed(
+    client: genai.Client, video_receipt: dict | None, **request: Any
+) -> types.GenerateContentResponse:
+    """Collect visible text and provider metadata across the full stream."""
+    from google.genai import types
+
+    response = types.GenerateContentResponse()
+    text = []
+    finish_reason = None
+    deadline = asyncio.timeout(_STREAM_TIMEOUT_MS / 1000)
+    try:
+        async with deadline:
+            async for chunk in await client.aio.models.generate_content_stream(**request):
+                response.model_version = chunk.model_version or response.model_version
+                response.usage_metadata = chunk.usage_metadata or response.usage_metadata
+                response.prompt_feedback = chunk.prompt_feedback or response.prompt_feedback
+                if not chunk.candidates:
+                    continue
+                candidate = chunk.candidates[0]
+                finish_reason = candidate.finish_reason or finish_reason
+                if candidate.content:
+                    text.extend(
+                        part.text
+                        for part in candidate.content.parts or ()
+                        if part.text and not part.thought
+                    )
+    except TimeoutError as exc:
+        if deadline.expired():
+            raise TimeoutError("Gemini stream deadline exceeded; provider outcome unknown") from exc
+        raise
+    finally:
+        _record_usage(response, video_receipt)
+    response.candidates = [
+        types.Candidate(
+            finish_reason=finish_reason,
+            content=types.Content(role="model", parts=[types.Part(text="".join(text))]),
+        )
+    ]
+    return response
 
 
 class GeminiClient:
@@ -98,6 +143,7 @@ class GeminiClient:
         system_instruction: str | None = None,
         tools: list[types.Tool] | None = None,
         stream: bool = False,
+        video_receipt: dict | None = None,
         **kwargs: Any,
     ) -> str:
         """Generate text via Gemini with thinking support and optional structured output.
@@ -116,8 +162,10 @@ class GeminiClient:
             system_instruction: System-level instruction prepended to the prompt.
             tools: Gemini tool wiring (e.g. GoogleSearch, UrlContext).
             stream: Stream the response with a 10-minute deadline, for long video
-                requests that would otherwise hit read timeouts. Ignored under an
-                execution budget, which meters single non-streamed calls.
+                requests that would otherwise hit read timeouts. Streams use one
+                submission. Execution budgets meter non-streamed calls.
+            video_receipt: Optional destination for SDK-reported model version and
+                token counts. Absent provider telemetry remains unknown.
             **kwargs: Forwarded to the underlying generate_content call.
 
         Returns:
@@ -148,6 +196,8 @@ class GeminiClient:
         from .execution_budget import current_budget
 
         budget = current_budget()
+        if budget or stream:
+            config.automatic_continuation = False
         client = cls.get(api_key=api_key) if api_key is not None else cls.get()
         if budget:
             if system_instruction or tools or kwargs:
@@ -155,24 +205,52 @@ class GeminiClient:
                     "Bounded execution cannot count external tools, system context or SDK overrides"
                 )
             response = await budget.generate(client, resolved_model, contents, config)
+        elif stream:
+            config.http_options = types.HttpOptions(
+                timeout=_STREAM_TIMEOUT_MS,
+                retry_options=types.HttpRetryOptions(attempts=1),
+            )
+            response = await _streamed(
+                client,
+                video_receipt,
+                model=resolved_model,
+                contents=contents,
+                config=config,
+                **kwargs,
+            )
         else:
             from .job_execution import single_submission
 
-            if stream:
-                config.http_options = types.HttpOptions(timeout=_STREAM_TIMEOUT_MS)
-
             def request():
-                options = dict(model=resolved_model, contents=contents, config=config, **kwargs)
-                if stream:
-                    return _streamed(client, **options)
-                return client.aio.models.generate_content(**options)
+                return client.aio.models.generate_content(
+                    model=resolved_model,
+                    contents=contents,
+                    config=config,
+                    **kwargs,
+                )
 
             response = await (request() if single_submission.get() else with_retry(request))
 
+        if budget or not stream:
+            _record_usage(response, video_receipt)
+        candidate = response.candidates[0] if response.candidates else None
+        if budget and candidate and candidate.finish_reason == types.FinishReason.CONTINUATION:
+            raise ValueError("Bounded generation incomplete: CONTINUATION")
+        if stream:
+            feedback = response.prompt_feedback
+            blocked = feedback.block_reason if feedback else None
+            if blocked and blocked != types.BlockedReason.BLOCKED_REASON_UNSPECIFIED:
+                raise ValueError(f"Gemini blocked the stream: {blocked.value}")
+            if not candidate or candidate.finish_reason != types.FinishReason.STOP:
+                reason = (candidate and candidate.finish_reason) or "no finish reason"
+                raise ValueError(f"Gemini stream incomplete: {reason}")
+
         # Strip thinking parts — only return user-visible text
-        content = response.candidates[0].content if response.candidates else None
+        content = candidate.content if candidate else None
         parts = (content.parts or []) if content else []
         text_parts = [p.text for p in parts if p.text and not getattr(p, "thought", False)]
+        if stream and not text_parts:
+            raise ValueError("Gemini stream stopped without visible output")
         return "\n".join(text_parts) if text_parts else (response.text or "")
 
     @classmethod

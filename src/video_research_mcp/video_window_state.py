@@ -62,6 +62,12 @@ def response_status(result: dict, report: dict) -> str:
 def failure_status(error: Exception, calls: list[dict]) -> str:
     """Separate unsent budget stops from ambiguous dispatched generation failures."""
     generation = [call for call in calls if call["kind"] == "generate_content"]
+    if generation and "finish_reasons" in generation[-1]:
+        reasons = generation[-1]["finish_reasons"]
+        if not reasons or reasons == [None]:
+            return "unknown"
+        if reasons[0] not in {"STOP", "MAX_TOKENS", "CONTINUATION"}:
+            return "refused"
     if not generation and str(error).startswith("Execution budget exhausted"):
         return "queued"
     return (

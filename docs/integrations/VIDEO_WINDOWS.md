@@ -32,6 +32,26 @@ Local preparation uses a private exact-byte snapshot. When
 so both the original source and generated snapshot/upload index satisfy the fence.
 Symlink and nonregular source/index paths reject before provider dispatch.
 
+## Selecting a model for one request
+
+Pass `model` to `video_analyze` or `request.model` to `video_analyze_windows`.
+The choices are `gemini-4-hydrogen`, `gemini-4-neon` and `gemini-4-carbon`.
+Use low, medium or high thinking. Hydrogen and Neon also accept xhigh.
+Leave model unset for the existing server default. An explicit model skips
+optional Flash optimization, graph enrichment and context prewarming.
+The chosen model follows the count, generation, cache key and continuation.
+A continuation with a different model fails before submission.
+
+Read `video_receipt` on each ordinary result for requested model, SDK
+model version, generation time and available token counts. A cache hit
+replays historical telemetry. A strict static result reports separate
+analysis, strategy and concept-map receipts. Missing usage and prices stay
+unknown. Report provider claims separately from actual audio or frames.
+Never resubmit a timed-out generation automatically. Streams and bounded
+calls disable automatic SDK continuation. Strict mode rejects agentic input.
+Use a host timeout above the stream deadline and allow for source preparation
+and multiple stages. Divide long runs at clean checkpoints.
+
 ## Bounded long-video workflow
 
 `video_analyze_windows` defaults to a dry run. Supply exactly one local `file_path`
@@ -85,7 +105,9 @@ Example request:
 Inspect the dry plan before calling with `dry_run: false` under the appropriate
 provider/source-upload authority. A count and generation each transmit media:
 one completed interval normally consumes two calls, two requested windows and
-twice its requested frames. Actual token counts and conservative schema/output
+twice its requested frames. For three contiguous windows totalling 830 seconds
+at 1 fps this requires six calls, six window transmissions and 1660 requested
+frame transmissions. A dry plan may enumerate more work than a run can fund. Actual token counts and conservative schema/output
 reservations control generation. Missing usage and ambiguous failures retain
 their reservations. No price or hard charge bound is inferred.
 

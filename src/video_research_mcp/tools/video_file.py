@@ -103,7 +103,7 @@ async def _video_file_content(
             media = types.Part.from_bytes(data=data, mime_type=mime)
         if video_metadata is not None:
             media.video_metadata = video_metadata
-            media.media_processing = types.MediaProcessing.STATIC
+        media.media_processing = types.MediaProcessing.STATIC
         content, digest = types.Content(parts=[media, types.Part(text=prompt)]), owned.sha256
     return content, digest, uri
 

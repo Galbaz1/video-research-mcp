@@ -19,31 +19,31 @@ from .models.ingestion_service import DoclingService
 
 logger = logging.getLogger(__name__)
 
-VALID_THINKING_LEVELS = {"minimal", "low", "medium", "high"}
-# Gemini 4 models cache implicitly only: caches.create returns 400 for each of them.
-_GEMINI_4_MODELS = {"gemini-4-carbon", "gemini-4-argon", "gemini-4-hydrogen"}
+VALID_THINKING_LEVELS = {"minimal", "low", "medium", "high", "xhigh"}
 # Models that ignore temperature/top_p/top_k and reject minimal thinking.
 _FIXED_SAMPLING_MODELS = {
     "gemini-3.6-flash", "gemini-3.7-flash", "gemini-3.8-flash", "gemini-flash-latest",
-    *_GEMINI_4_MODELS,
 }
 
 
 def supports_sampling(model: str) -> bool:
     """Return whether the configured model accepts sampling parameters."""
-    return model.removeprefix("models/") not in _FIXED_SAMPLING_MODELS
+    model = model.removeprefix("models/")
+    return not model.startswith("gemini-4-") and model not in _FIXED_SAMPLING_MODELS
 
 
 def supports_explicit_cache(model: str) -> bool:
     """Return whether the model accepts explicit context caches (caches.create)."""
-    return model.removeprefix("models/") not in _GEMINI_4_MODELS
+    return not model.removeprefix("models/").startswith("gemini-4-")
 
 
 def validate_model_thinking(model: str, level: str) -> None:
     """Reject unsupported thinking levels before making a billable request."""
     model = model.removeprefix("models/")
+    if level == "xhigh" and not model.startswith(("gemini-4-neon", "gemini-4-hydrogen")):
+        raise ValueError(f"{model} does not support xhigh thinking")
     if level == "minimal" and (
-        model in _FIXED_SAMPLING_MODELS or model.startswith("gemini-3.1-pro-")
+        not supports_sampling(model) or model.startswith("gemini-3.1-pro-")
     ):
         raise ValueError(f"{model} does not support minimal thinking; use low, medium, or high")
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import time
 
 from google.genai import types
 
@@ -63,6 +64,7 @@ def _request_contract(
         {"temperature": cfg.default_temperature} if supports_sampling(cfg.default_model) else {}
     )
     return {
+        "video_receipt_version": 1,
         "source_digest": source.digest,
         "source_revision": source.revision,
         "provider": types.__name__.removesuffix(".types"),
@@ -95,10 +97,12 @@ def _check_prepared_media(contents: types.Content, source: SourceIdentity) -> So
 
 
 async def _generate_result(
-    contents: types.Content, schema: dict | None, cfg, thinking: str
+    contents: types.Content, schema: dict | None, cfg, thinking: str, receipt: dict
 ) -> dict:
     """Use the existing client with the frozen effective model/sampling settings."""
-    options = {"model": cfg.default_model, "thinking_level": thinking, "stream": True}
+    options = {
+        "model": cfg.default_model, "thinking_level": thinking, "stream": True, "video_receipt": receipt,
+    }
     if supports_sampling(cfg.default_model):
         options["temperature"] = cfg.default_temperature
     if schema:
@@ -179,6 +183,8 @@ async def analyze_video(
     metadata_context: str | None = None,
     local_filepath: str = "",
     screenshot_dir: str = "",
+    model: str | None = None,
+    video_receipt: dict | None = None,
 ) -> dict:
     """Analyze using exact fresh contracts; comparison bypass avoids cache I/O.
 
@@ -193,11 +199,15 @@ async def analyze_video(
         metadata_context: Original metadata text included in request identity.
         local_filepath: Original local bytes to recheck before reuse and after inference.
         screenshot_dir: Existing optional storage field.
+        video_receipt: Caller-owned telemetry retained on failure.
+        model: Frozen analysis model, skipping optional secondary generation when set.
 
     Returns:
         Existing VideoResult/custom dictionary; cached responses retain current labels.
     """
     cfg = get_config()
+    if model is not None:
+        cfg = cfg.model_copy(update={"default_model": model})
     thinking = _resolve_thinking_level(thinking_level)
     validate_model_thinking(cfg.default_model, thinking)
     source = identify_source(
@@ -219,7 +229,22 @@ async def analyze_video(
         if cached is not None:
             cached["cached"] = True
             return _bind_source_metadata(cached, source, source_label)
-    result = await _generate_result(contents, output_schema, cfg, thinking)
+    receipt = video_receipt if video_receipt is not None else {}
+    receipt.update({
+        "provider": "google", "requested_model": cfg.default_model, "thinking_level": thinking,
+        "requested_processing": next(
+            (part.media_processing for part in contents.parts if part.media_processing), None
+        ),
+        "requested_sampling": contract["window"], "observed_coverage": "unknown",
+        "model_version": None, "usage": None, "cost_usd": None,
+    })
+    started = time.monotonic()
+    try:
+        result = await _generate_result(contents, output_schema, cfg, thinking, receipt)
+    finally:
+        receipt["elapsed_seconds"] = time.monotonic() - started
+    result["video_receipt"] = receipt
+    result.pop("cached", None)
     if source.state == "fresh":
         current = identify_source(source.alias, expected_digest=source.digest, persist=False)
         if current.state != "fresh":
@@ -229,7 +254,8 @@ async def analyze_video(
     _bind_source_metadata(result, source, source_label)
     if use_cache and source.state == "fresh":
         cache_save(analysis=result, **cache_options)
-    await _optional_storage(
-        result, content_id, instruction, source_label, local_filepath, screenshot_dir
-    )
+    if model is None:
+        await _optional_storage(
+            result, content_id, instruction, source_label, local_filepath, screenshot_dir
+        )
     return result

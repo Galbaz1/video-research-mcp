@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-11-16T21:41:05.463565+00:00",
+  "generated_at": "2026-12-16T09:03:10.508001+00:00",
   "tool_count": 120,
   "tools": [
     {
@@ -29974,7 +29974,7 @@
         "title": null,
         "read_only_hint": false,
         "destructive_hint": false,
-        "idempotent_hint": true,
+        "idempotent_hint": false,
         "open_world_hint": true
       },
       "parameters": {
@@ -30027,14 +30027,22 @@
             "description": "Optional JSON Schema for the response. If omitted, uses default VideoResult schema."
           },
           "thinking_level": {
-            "default": "medium",
-            "enum": [
-              "minimal",
-              "low",
-              "medium",
-              "high"
+            "anyOf": [
+              {
+                "enum": [
+                  "minimal",
+                  "low",
+                  "medium",
+                  "high"
+                ],
+                "type": "string"
+              },
+              {
+                "const": "xhigh",
+                "type": "string"
+              }
             ],
-            "type": "string",
+            "default": "medium",
             "description": "Gemini thinking depth."
           },
           "use_cache": {
@@ -30084,7 +30092,7 @@
           },
           "agentic": {
             "default": false,
-            "description": "YouTube URL only: let the model navigate the video itself (media_processing=AGENTIC). Slower (about 1-6 minutes) and adds tool tokens, but finds specific moments in long videos. Not combinable with fps/start_offset/end_offset or execution_budget.",
+            "description": "YouTube URL only: let the model navigate the video itself (media_processing=AGENTIC). Slower (about 1-6 minutes) and adds tool tokens, but finds specific moments in long videos. Not combinable with fps/start_offset/end_offset, strict_contract or execution_budget.",
             "type": "boolean"
           },
           "strict_contract": {
@@ -30145,6 +30153,23 @@
             ],
             "default": null,
             "description": "Page a top-level transcript string without truncating stored evidence or citations"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "enum": [
+                  "gemini-4-hydrogen",
+                  "gemini-4-neon",
+                  "gemini-4-carbon"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Gemini model for this call only. Skips optional Flash and storage enrichment."
           }
         },
         "type": "object"
@@ -30169,7 +30194,7 @@
         "properties": {
           "request": {
             "additionalProperties": true,
-            "description": "Exactly one local file_path or YouTube url, instruction, start_ms/end_ms, window_ms, optional overlap_ms (each window starts this long before the previous ends), fps, output_schema, thinking_level (default medium); remote byte identity and freshness remain unknown",
+            "description": "Exactly one local file_path or YouTube url, instruction, start_ms/end_ms, window_ms, optional overlap_ms (each window starts this long before the previous ends), fps, output_schema, model (gemini-4-hydrogen, gemini-4-neon or gemini-4-carbon), thinking_level (default medium); remote byte identity and freshness remain unknown",
             "type": "object"
           },
           "execution_budget": {

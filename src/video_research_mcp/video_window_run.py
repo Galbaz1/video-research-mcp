@@ -187,7 +187,7 @@ async def _prepare(plan, item):
     return contents, uri
 
 
-async def _generate_window(plan, item, prepared):
+async def _generate_window(plan, item, prepared, receipt):
     """Build the actual static SDK request from the one retained prepared Content."""
     contents = prepared.model_copy(deep=True)
     for part in contents.parts:
@@ -207,7 +207,9 @@ async def _generate_window(plan, item, prepared):
         source_label=source.get("uri") or source["path"],
         output_schema=request["output_schema"],
         thinking_level=request["thinking_level"],
+        model=plan["runtime"]["model"],
         use_cache=False,
+        video_receipt=receipt,
         local_filepath=source.get("path", ""),
     )
 
@@ -224,9 +226,10 @@ async def _window(store, job, owner, state, item, prepared, limits):
     budget = ExecutionBudget(
         limits, generation_check=lambda: _generation_check(store, job["job_id"], owner)
     )
+    receipt = {}
     try:
         with budget.activate():
-            result = await _generate_window(plan, item, prepared)
+            result = await _generate_window(plan, item, prepared, receipt)
         await asyncio.to_thread(validate_plan, plan)
         item.update(result=result, status="completed")
         item["execution_usage"] = budget.report()
@@ -239,6 +242,8 @@ async def _window(store, job, owner, state, item, prepared, limits):
     except Exception as error:
         item.update(status=failure_status(error, budget.calls), result=make_tool_error(error))
     finally:
+        if receipt:
+            item.setdefault("result", {})["video_receipt"] = receipt
         item["execution_usage"] = budget.report()
         reason = _submission_stop(store, job["job_id"], owner)
         if reason and not any(call["kind"] == "generate_content" for call in budget.calls):

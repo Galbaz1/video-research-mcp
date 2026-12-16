@@ -34,6 +34,7 @@ def coerce_json_param(value: str | dict | list | None, expected_type: type) -> d
 # ── Literal enums ────────────────────────────────────────────────────────────
 
 ThinkingLevel = Literal["minimal", "low", "medium", "high"]
+VideoModel = Literal["gemini-4-hydrogen", "gemini-4-neon", "gemini-4-carbon"]
 Scope = Literal["quick", "moderate", "deep", "comprehensive"]
 CacheAction = Literal["stats", "list", "clear", "context"]
 ModelPreset = Literal["best", "stable", "budget"]

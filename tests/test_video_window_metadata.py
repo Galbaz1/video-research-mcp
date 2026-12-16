@@ -24,7 +24,9 @@ def transport(tmp_path, clean_config, mock_weaviate_disabled):
     async def stream(**kwargs):
         async def chunks():
             yield types.GenerateContentResponse(
-                candidates=[types.Candidate(content=types.Content(parts=[types.Part(
+                model_version=kwargs["model"] + "-test",
+                usage_metadata=types.GenerateContentResponseUsageMetadata(total_token_count=15),
+                candidates=[types.Candidate(finish_reason="STOP", content=types.Content(parts=[types.Part(
                     text=json.dumps({"summary": "provider fixture"})
                 )]))]
             )
@@ -144,7 +146,8 @@ async def test_youtube_window_sends_static_offsets_with_medium_thinking(
     request = client.aio.models.generate_content_stream.call_args.kwargs
     media = request["contents"].parts[0]
     assert media.file_data.mime_type == "video/mp4"
-    assert media.media_processing is None
+    assert media.media_processing == types.MediaProcessing.STATIC
+    assert result["video_receipt"]["requested_processing"] == media.media_processing
     assert media.video_metadata.model_dump(exclude_none=True) == {
         "start_offset": "1080.000s", "end_offset": "1350.000s"
     }
@@ -173,3 +176,115 @@ async def test_minimal_thinking_on_carbon_fails_before_any_call(transport, no_yo
     assert "does not support minimal" in result["error"]
     no_youtube_metadata.assert_not_awaited()
     client.aio.models.generate_content_stream.assert_not_awaited()
+
+
+async def test_isolated_model_and_real_receipt(tmp_path, transport, no_youtube_metadata):
+    """Explicit requests cannot enrich with Flash, alter defaults or share cached answers."""
+    import asyncio
+    from video_research_mcp.config import get_config
+
+    client, prewarm = transport
+    source = tmp_path / "test.mp4"
+    source.write_bytes(b"fixture")
+    before = get_config().default_model
+    models = ["gemini-4-neon", "gemini-4-hydrogen"]
+    args = {"output_schema": SCHEMA, "file_path": str(source)}
+    results = await asyncio.gather(*(video_analyze(**args, model=m) for m in models))
+    for model, result in zip(models, results):
+        receipt = result["video_receipt"]
+        assert receipt["requested_processing"] == "STATIC"
+        assert receipt["requested_model"] == model
+        assert receipt["model_version"] == model + "-test"
+        assert receipt["observed_coverage"] == "unknown"
+        assert receipt["usage"]["total_token_count"] == 15
+    again = await video_analyze(**args, model=models[0], output_fields=["summary"])
+    assert again["cached"] and again["video_receipt"]["model_version"] == models[0] + "-test"
+    assert client.aio.models.generate_content_stream.await_count == 2
+    await video_analyze(url="https://youtu.be/pjdyNeccdpU", model=models[1],
+                        output_schema=SCHEMA, agentic=True)
+    no_youtube_metadata.assert_not_awaited()
+    prewarm.assert_not_called()
+    assert get_config().default_model == before
+
+
+@pytest.mark.parametrize("model,level", [
+    ("gemini-4-carbon", "xhigh"), ("gemini-4-neon", "minimal"),
+    ("gemini-4-argon", "medium"), ("other", "high"),
+])
+async def test_unsupported_override_before_media(model, level, transport, no_youtube_metadata):
+    result = await video_analyze(url="https://youtu.be/pjdyNeccdpU", model=model,
+                                 thinking_level=level)
+    assert "error" in result
+    no_youtube_metadata.assert_not_awaited()
+    transport[0].aio.models.generate_content_stream.assert_not_awaited()
+
+
+async def test_agentic_plan_and_strict_boundary(transport, no_youtube_metadata):
+    args = dict(url="https://youtu.be/pjdyNeccdpU", model="gemini-4-neon",
+                thinking_level="xhigh", agentic=True)
+    plan = await video_analyze(**args, dry_run=True)
+    assert plan["models"] == ["gemini-4-neon"]
+    assert plan["remote_payloads"][0]["media_processing"] == "AGENTIC"
+    assert plan["provider_calls"] == plan["network_calls"] == 0
+    assert "error" in await video_analyze(**args, strict_contract=True)
+    no_youtube_metadata.assert_not_awaited()
+    transport[0].aio.models.generate_content_stream.assert_not_awaited()
+
+
+async def test_uncertain_stream_never_signals_retry(transport, no_youtube_metadata):
+    client, _ = transport
+    client.aio.models.generate_content_stream.side_effect = TimeoutError("deadline")
+    result = await video_analyze(url="https://youtu.be/pjdyNeccdpU", agentic=True,
+                                 model="gemini-4-carbon", thinking_level="high")
+    assert "error" in result and result["retryable"] is False
+    client.aio.models.generate_content_stream.assert_awaited_once()
+
+
+@pytest.mark.parametrize("reason", ["MAX_TOKENS", "STOP", "timeout"])
+async def test_stream_error_keeps_usage_and_version(transport, reason):
+    client, _ = transport
+
+    async def chunks():
+        yield types.GenerateContentResponse(
+            model_version="actual",
+            usage_metadata=types.GenerateContentResponseUsageMetadata(total_token_count=12),
+        )
+        if reason == "timeout":
+            raise TimeoutError("transport interrupted")
+        yield types.GenerateContentResponse(candidates=[types.Candidate(
+            finish_reason=reason, content=types.Content(parts=[types.Part(text="invalid JSON")])
+        )])
+
+    generate = AsyncMock(return_value=chunks())
+    client.aio.models.generate_content_stream = generate
+    result = await video_analyze(
+        url="https://youtu.be/pjdyNeccdpU", output_schema=SCHEMA, model="gemini-4-neon"
+    )
+    assert "error" in result and not result["retryable"]
+    receipt = result["video_receipt"]
+    assert receipt["elapsed_seconds"] >= 0
+    assert receipt["usage"] == {"total_token_count": 12}
+    assert receipt["model_version"] == "actual"
+    generate.assert_awaited_once()
+
+
+async def test_legacy_custom_schema_cannot_supply_a_provider_receipt(tmp_path, transport):
+    from video_research_mcp import cache
+
+    client, _ = transport
+    source = tmp_path / "owned.mp4"
+    source.write_bytes(b"fixture")
+    schema = {"type": "object", "properties": {"video_receipt": {"type": "object"}}}
+    args = dict(file_path=str(source), fps=1, output_schema=schema, model="gemini-4-neon")
+    with patch("video_research_mcp.tools.video_core.cache_save") as save:
+        await video_analyze(**args)
+    old = save.call_args.kwargs.copy()
+    assert old["contract"].pop("video_receipt_version") == 1
+    old["analysis"] = {"video_receipt": {"model_version": "model-written"}}
+    cache.save(**old)
+    assert cache.load(**{k: v for k, v in old.items() if k != "analysis"}) == old["analysis"]
+    current = await video_analyze(**args)
+    assert not current.get("cached")
+    assert current["video_receipt"]["model_version"] == "gemini-4-neon-test"
+    assert (await video_analyze(**args))["cached"]
+    assert client.aio.models.generate_content_stream.await_count == 2

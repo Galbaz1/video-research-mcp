@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -10,6 +11,8 @@ from pydantic import BaseModel
 
 from video_research_mcp.client import GeminiClient
 from video_research_mcp.config import ServerConfig
+from video_research_mcp.execution_budget import ExecutionBudget
+from video_research_mcp.models.execution import ExecutionLimits
 
 
 @pytest.fixture()
@@ -116,24 +119,145 @@ class TestGemini4Contract:
 
 class TestStreaming:
     async def test_stream_joins_visible_chunks_with_a_long_deadline(self, sdk_client):
-        """GIVEN split JSON chunks WHEN streaming THEN text joins exactly and thoughts drop."""
+        """A usage-only last chunk preserves earlier output and the reported model."""
+
         def chunk(*parts):
-            return types.GenerateContentResponse(candidates=[types.Candidate(
-                content=types.Content(role="model", parts=list(parts)))])
+            return types.GenerateContentResponse(
+                candidates=[types.Candidate(content=types.Content(role="model", parts=list(parts)))]
+            )
 
         async def stream(**kwargs):
             async def chunks():
-                yield chunk(types.Part(text="plan", thought=True))
+                first = chunk(types.Part(text="plan", thought=True))
+                first.model_version = "gemini-4-neon-actual"
+                yield first
                 yield chunk(types.Part(text='{"answer": "va'))
-                yield chunk(types.Part(text='lid"}'))
+                final = chunk(types.Part(text='lid"}'))
+                final.candidates[0].finish_reason = types.FinishReason.STOP
+                yield final
+                yield types.GenerateContentResponse(
+                    usage_metadata=types.GenerateContentResponseUsageMetadata(
+                        prompt_token_count=100,
+                        candidates_token_count=5,
+                        thoughts_token_count=9,
+                        cached_content_token_count=0,
+                        tool_use_prompt_token_count=10,
+                        total_token_count=124,
+                    ),
+                )
+
             return chunks()
 
         sdk_client.aio.models.generate_content_stream = AsyncMock(side_effect=stream)
-        text = await GeminiClient.generate("Prompt", stream=True)
+        receipt = {}
+        result = await GeminiClient.generate_json_validated(
+            "Prompt",
+            schema={"type": "object", "properties": {"answer": {"type": "string"}}},
+            stream=True,
+            video_receipt=receipt,
+        )
         config = sdk_client.aio.models.generate_content_stream.call_args.kwargs["config"]
-        assert text == '{"answer": "valid"}'
+        assert result == {"answer": "valid"}
+        assert receipt == {
+            "model_version": "gemini-4-neon-actual",
+            "usage": {
+                "prompt_token_count": 100,
+                "candidates_token_count": 5,
+                "thoughts_token_count": 9,
+                "cached_content_token_count": 0,
+                "tool_use_prompt_token_count": 10,
+                "total_token_count": 124,
+            },
+        }
         assert config.http_options.timeout == 600_000
+        assert config.http_options.retry_options.attempts == 1
+        assert config.automatic_continuation is False
         sdk_client.aio.models.generate_content.assert_not_called()
+
+    @pytest.mark.parametrize("reason", [None, "MAX_TOKENS", "CONTINUATION", "SAFETY"])
+    async def test_stream_rejects_output_without_successful_finish(self, sdk_client, reason):
+        async def chunks():
+            yield types.GenerateContentResponse(
+                candidates=[
+                    types.Candidate(
+                        finish_reason=reason,
+                        content=types.Content(parts=[types.Part(text='{"looks_complete": true}')]),
+                    )
+                ]
+            )
+
+        sdk_client.aio.models.generate_content_stream = AsyncMock(return_value=chunks())
+        with pytest.raises(ValueError, match=reason or "no finish reason"):
+            await GeminiClient.generate("Prompt", stream=True)
+        sdk_client.aio.models.generate_content_stream.assert_awaited_once()
+
+    async def test_stream_transport_timeout_is_not_retried(self, sdk_client):
+        async def chunks():
+            yield types.GenerateContentResponse()
+            raise TimeoutError("Gemini read timeout")
+
+        sdk_client.aio.models.generate_content_stream = AsyncMock(return_value=chunks())
+        with pytest.raises(TimeoutError, match="read timeout"):
+            await GeminiClient.generate("Prompt", stream=True)
+        sdk_client.aio.models.generate_content_stream.assert_awaited_once()
+
+    async def test_stream_deadline_covers_iteration(self, sdk_client, monkeypatch):
+        monkeypatch.setattr("video_research_mcp.client._STREAM_TIMEOUT_MS", 10)
+
+        async def chunks():
+            yield types.GenerateContentResponse()
+            await asyncio.Event().wait()
+
+        sdk_client.aio.models.generate_content_stream = AsyncMock(return_value=chunks())
+        with pytest.raises(TimeoutError, match="deadline"):
+            await asyncio.wait_for(GeminiClient.generate("Prompt", stream=True), timeout=1)
+        sdk_client.aio.models.generate_content_stream.assert_awaited_once()
+
+    async def test_bounded_structured_generation_receipt_keeps_missing_fields_unknown(
+        self,
+        sdk_client,
+    ):
+        class Output(BaseModel):
+            answer: str
+
+        sdk_client.aio.models.count_tokens = AsyncMock(
+            return_value=types.CountTokensResponse(total_tokens=50),
+        )
+        sdk_client.aio.models.generate_content.return_value = types.GenerateContentResponse(
+            candidates=[
+                types.Candidate(
+                    content=types.Content(
+                        parts=[
+                            types.Part(text='{"answer": "valid"}'),
+                        ]
+                    ),
+                    finish_reason="STOP",
+                )
+            ],
+            usage_metadata=types.GenerateContentResponseUsageMetadata(total_token_count=60),
+        )
+        limits = ExecutionLimits(
+            max_calls=2,
+            max_tokens=1024,
+            max_output_tokens=64,
+            max_frames=2,
+            max_windows=2,
+            start_ms=0,
+            end_ms=1000,
+            fps=1,
+        )
+        receipt = {}
+        with ExecutionBudget(limits).activate():
+            result = await GeminiClient.generate_structured(
+                "Prompt",
+                schema=Output,
+                stream=True,
+                video_receipt=receipt,
+            )
+        assert result.answer == "valid"
+        assert receipt == {"model_version": None, "usage": {"total_token_count": 60}}
+        config = sdk_client.aio.models.generate_content.call_args.kwargs["config"]
+        assert config.automatic_continuation is False
 
     def test_shared_client_uses_v1beta(self, monkeypatch):
         """GIVEN SDK 3 (default v1) THEN the shared client keeps v1beta for agentic video."""
@@ -141,6 +265,30 @@ class TestStreaming:
 
         captured = {}
         monkeypatch.setattr(GeminiClient, "_clients", {})
-        monkeypatch.setattr(genai, "Client", lambda **kwargs: captured.update(kwargs) or MagicMock())
+        monkeypatch.setattr(
+            genai, "Client", lambda **kwargs: captured.update(kwargs) or MagicMock()
+        )
         GeminiClient.get("fixture-key")
         assert captured["http_options"].api_version == "v1beta"
+
+
+async def test_budgeted_induction_never_accepts_continuation_as_final(sdk_client):
+    from video_research_mcp.video_memory.av_build import InduceOptions, ProviderFailure, induce
+
+    sdk_client.aio.models.count_tokens = AsyncMock(
+        return_value=types.CountTokensResponse(total_tokens=5)
+    )
+    generate = sdk_client.aio.models.generate_content
+    generate.return_value = types.GenerateContentResponse(
+        candidates=[types.Candidate(
+            finish_reason="CONTINUATION", continuation_token=b"unfinished",
+            content=types.Content(parts=[types.Part(text='{"facts":[]}')]),
+        )],
+        usage_metadata=types.GenerateContentResponseUsageMetadata(total_token_count=12),
+    )
+    with pytest.raises(ProviderFailure) as failure:
+        await induce(InduceOptions(authorize_provider_calls=True), [("facts", {"r1"})])
+    assert "CONTINUATION" in str(failure.value.__cause__)
+    assert failure.value.report["costs"]["induction"]["measured_total_tokens"] == 12
+    assert generate.call_args.kwargs["config"].automatic_continuation is False
+    generate.assert_awaited_once()

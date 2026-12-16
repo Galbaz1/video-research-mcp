@@ -58,6 +58,8 @@ def plan_video(
     output_schema: dict | None = None,
     thinking_level: str = "medium",
     video_metadata: types.VideoMetadata | None = None,
+    model: str | None = None,
+    agentic: bool = False,
 ) -> dict:
     """Enumerate source reads/sends and unknowns without clients, uploads or inference."""
     cfg = get_config()
@@ -92,26 +94,23 @@ def plan_video(
                 "prompt_utf8_bytes": len(prompt.encode()),
                 "response_schema": schema,
                 "thinking_level": thinking_level,
+                "media_processing": "AGENTIC" if agentic else "STATIC",
                 "video_metadata": video_metadata.model_dump(mode="json", exclude_none=True)
                 if video_metadata is not None else None,
             }
         ],
-        "models": [cfg.default_model] if limits else [cfg.default_model, cfg.flash_model],
+        "models": [model or cfg.default_model] if limits or model else [cfg.default_model, cfg.flash_model],
         "limits": limits.model_dump() if limits else None,
         "requested_frames": limits.requested_frames if limits else None,
         "requested_windows": 1 if limits else None,
         "estimated_tokens": None,
         "estimated_cost_usd": None,
         "estimate_method": "unknown until explicit execution counts the prepared provider input",
-        "optional_operations": []
-        if limits
-        else [
-            "metadata optimizer for URLs",
-            "context prewarm",
-            "configured knowledge storage",
+        "optional_operations": [] if limits else [
+            *([] if model else ["metadata optimizer for URLs", "context prewarm", "configured knowledge storage"]),
             "File API for large local files",
         ],
-        "bounded_operations": ["count_tokens", "generate_content with metered retries"]
+        "bounded_operations": ["count_tokens", "single generate_content"]
         if limits
         else None,
         "sampling_bound_scope": "requested static positions per transmission; observed decoding remains unknown",

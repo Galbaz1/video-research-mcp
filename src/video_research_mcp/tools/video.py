@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 import logging
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal, get_args
 
 from fastmcp import FastMCP
 from mcp.types import ToolAnnotations
@@ -27,7 +27,7 @@ from ..models.execution import ExecutionLimits
 from ..output_view import project_output, validate_output_request
 from ..video_window_metadata import normalize_window, window_description, window_instruction
 from ..sessions import session_store
-from ..types import ThinkingLevel, VideoFilePath, YouTubeUrl, coerce_json_param
+from ..types import ThinkingLevel, VideoFilePath, VideoModel, YouTubeUrl, coerce_json_param
 from ..youtube import YouTubeClient
 from .video_cache import ensure_session_cache, prewarm_cache, prepare_cached_request
 from .video_core import analyze_video
@@ -109,7 +109,7 @@ async def _youtube_metadata_pipeline(
     annotations=ToolAnnotations(
         readOnlyHint=False,
         destructiveHint=False,
-        idempotentHint=True,
+        idempotentHint=False,
         openWorldHint=True,
     )
 )
@@ -131,7 +131,7 @@ async def video_analyze(
             "If omitted, uses default VideoResult schema."
         ),
     ] = None,
-    thinking_level: ThinkingLevel = "medium",
+    thinking_level: ThinkingLevel | Literal["xhigh"] = "medium",
     use_cache: Annotated[bool, Field(description="Use cached results")] = True,
     fps: Annotated[
         float | None,
@@ -152,7 +152,7 @@ async def video_analyze(
             description="YouTube URL only: let the model navigate the video itself "
             "(media_processing=AGENTIC). Slower (about 1-6 minutes) and adds tool tokens, "
             "but finds specific moments in long videos. Not combinable with "
-            "fps/start_offset/end_offset or execution_budget.",
+            "fps/start_offset/end_offset, strict_contract or execution_budget.",
         ),
     ] = False,
     strict_contract: Annotated[
@@ -197,6 +197,10 @@ async def video_analyze(
             description="Page a top-level transcript string without truncating stored evidence or citations",
         ),
     ] = None,
+    model: Annotated[
+        VideoModel | None,
+        Field(description="Gemini model for this call only. Skips optional Flash and storage enrichment."),
+    ] = None,
 ) -> dict:
     """Analyze a video (YouTube URL or local file) with any instruction.
 
@@ -215,6 +219,7 @@ async def video_analyze(
         instruction: What to analyze or extract from the video.
         output_schema: Optional JSON Schema dict for custom output shape.
         thinking_level: Gemini thinking depth.
+        model: Optional per-analysis model without changing other sessions.
         use_cache: Whether to use cached results.
         fps: Requested static sampling rate, at most 30.
         start_offset: Window start, normalized to milliseconds.
@@ -250,7 +255,11 @@ async def video_analyze(
             raise ValueError("Provide exactly one of: url or file_path")
         if sources > 1:
             raise ValueError("Provide exactly one of: url or file_path — got both")
-        validate_model_thinking(get_config().default_model, thinking_level)
+        if model is not None and model not in get_args(VideoModel):
+            raise ValueError("Unsupported video model. Choose Hydrogen, Neon or Carbon.")
+        validate_model_thinking(model or get_config().default_model, thinking_level)
+        if agentic and strict_contract:
+            raise ValueError("agentic and strict_contract cannot be combined")
         window = normalize_window(fps, start_offset, end_offset)
         if agentic and (url is None or window is not None or execution_budget is not None):
             raise ValueError(
@@ -263,6 +272,7 @@ async def video_analyze(
         return make_tool_error(exc)
 
     result = None
+    receipt = {}
     try:
         instruction = window_instruction(instruction, window)
         limits = (
@@ -280,6 +290,8 @@ async def video_analyze(
                 output_schema=output_schema,
                 thinking_level=thinking_level,
                 video_metadata=window,
+                model=model,
+                agentic=agentic,
             )
             if dry_run:
                 return plan
@@ -303,9 +315,11 @@ async def video_analyze(
             content_id = _extract_video_id(url)
             source_label = clean_url
 
-            metadata_context, fps_override = await _youtube_metadata_pipeline(
-                content_id, instruction
-            )
+            fps_override = None
+            if model is None:
+                metadata_context, fps_override = await _youtube_metadata_pipeline(
+                    content_id, instruction
+                )
             if agentic:
                 from google.genai import types
 
@@ -335,34 +349,23 @@ async def video_analyze(
                 source_label=source_label,
                 thinking_level=thinking_level,
                 metadata_context=metadata_context,
+                model=model,
             )
-            result["local_filepath"] = local_filepath
-            result["screenshot_dir"] = screenshot_dir
-            if window is not None:
-                result["analysis_window"] = window_description(window)
-            if not use_cache:
-                result["cache_effects"] = cache_bypass_effects(bool(file_path and file_uri))
-            if "error" in result:
-                return result
-            return project_output(
-                result,
-                fields=output_fields,
-                transcript_offset=transcript_offset,
-                transcript_limit=transcript_limit,
+        else:
+            result = await analyze_video(
+                contents,
+                instruction=instruction,
+                content_id=content_id,
+                source_label=source_label,
+                output_schema=output_schema,
+                thinking_level=thinking_level,
+                use_cache=use_cache,
+                video_receipt=receipt,
+                model=model,
+                metadata_context=metadata_context,
+                local_filepath=local_filepath,
+                screenshot_dir=screenshot_dir,
             )
-
-        result = await analyze_video(
-            contents,
-            instruction=instruction,
-            content_id=content_id,
-            source_label=source_label,
-            output_schema=output_schema,
-            thinking_level=thinking_level,
-            use_cache=use_cache,
-            metadata_context=metadata_context,
-            local_filepath=local_filepath,
-            screenshot_dir=screenshot_dir,
-        )
         result["local_filepath"] = local_filepath
         result["screenshot_dir"] = screenshot_dir
         if window is not None:
@@ -370,8 +373,9 @@ async def video_analyze(
         if not use_cache:
             result["cache_effects"] = cache_bypass_effects(bool(file_path and file_uri))
 
-        # Pre-warm context cache for future session reuse
-        if use_cache and content_id and window is None:
+        if "error" in result:
+            return result
+        if not strict_contract and model is None and use_cache and content_id and window is None:
             cache_uri = clean_url if url else file_uri
             if cache_uri:
                 prewarm_cache(content_id, cache_uri)
@@ -385,8 +389,14 @@ async def video_analyze(
 
     except Exception as exc:
         error = make_tool_error(exc)
-        if isinstance(result, dict) and "execution_usage" in result:
-            error["execution_usage"] = result["execution_usage"]
+        if error["retryable"]:
+            error.update(retryable=False, hint="Provider outcome uncertain. Reconcile before resubmitting.")
+        if receipt:
+            error["video_receipt"] = receipt
+        if isinstance(result, dict):
+            for field in ("execution_usage", "video_receipt"):
+                if field in result:
+                    error[field] = result[field]
         return error
 
 
