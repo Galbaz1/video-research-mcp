@@ -270,3 +270,25 @@ class TestStreaming:
         )
         GeminiClient.get("fixture-key")
         assert captured["http_options"].api_version == "v1beta"
+
+
+async def test_budgeted_induction_never_accepts_continuation_as_final(sdk_client):
+    from video_research_mcp.video_memory.av_build import InduceOptions, ProviderFailure, induce
+
+    sdk_client.aio.models.count_tokens = AsyncMock(
+        return_value=types.CountTokensResponse(total_tokens=5)
+    )
+    generate = sdk_client.aio.models.generate_content
+    generate.return_value = types.GenerateContentResponse(
+        candidates=[types.Candidate(
+            finish_reason="CONTINUATION", continuation_token=b"unfinished",
+            content=types.Content(parts=[types.Part(text='{"facts":[]}')]),
+        )],
+        usage_metadata=types.GenerateContentResponseUsageMetadata(total_token_count=12),
+    )
+    with pytest.raises(ProviderFailure) as failure:
+        await induce(InduceOptions(authorize_provider_calls=True), [("facts", {"r1"})])
+    assert "CONTINUATION" in str(failure.value.__cause__)
+    assert failure.value.report["costs"]["induction"]["measured_total_tokens"] == 12
+    assert generate.call_args.kwargs["config"].automatic_continuation is False
+    generate.assert_awaited_once()

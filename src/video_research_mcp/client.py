@@ -233,8 +233,10 @@ class GeminiClient:
 
         if budget or not stream:
             _record_usage(response, video_receipt)
+        candidate = response.candidates[0] if response.candidates else None
+        if budget and candidate and candidate.finish_reason == types.FinishReason.CONTINUATION:
+            raise ValueError("Bounded generation incomplete: CONTINUATION")
         if stream:
-            candidate = response.candidates[0] if response.candidates else None
             feedback = response.prompt_feedback
             blocked = feedback.block_reason if feedback else None
             if blocked and blocked != types.BlockedReason.BLOCKED_REASON_UNSPECIFIED:
@@ -244,7 +246,7 @@ class GeminiClient:
                 raise ValueError(f"Gemini stream incomplete: {reason}")
 
         # Strip thinking parts — only return user-visible text
-        content = response.candidates[0].content if response.candidates else None
+        content = candidate.content if candidate else None
         parts = (content.parts or []) if content else []
         text_parts = [p.text for p in parts if p.text and not getattr(p, "thought", False)]
         if stream and not text_parts:

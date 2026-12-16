@@ -1025,7 +1025,7 @@
         },
         {
           "target_path": "src/video_research_mcp/client.py",
-          "target_sha256": "a4376ebc141fbbc4b09850d3a977aa07a040c6e8861f089c571d53c48b45ecf0",
+          "target_sha256": "7c70a20828ecac3ee132e961a128d7b2a8d1527e7ccc1741613567c4cfebba52",
           "provenance": "Own selected-account dispatch, bounded joined transport cleanup and public integration documentation; no foreign source body/dependency/weight/asset transferred."
         },
         {
@@ -3576,7 +3576,7 @@
         },
         {
           "target_path": "src/video_research_mcp/video_window_run.py",
-          "target_sha256": "70670565a8ec63df4181697a1922baef8a07597cc30c3969accfe8ddbd0c56b2",
+          "target_sha256": "7a28f3e69af5fe99977a8a6214a05112637804f7cf4fd357622eeaad336fddcd",
           "provenance": "Independently authored bounded local/YouTube window planning and canonical job continuation from pinned requirements; no external code, assets, weights or runtime copied/imported."
         },
         {
@@ -3612,7 +3612,7 @@
         },
         {
           "target_path": "tests/test_video_window_run.py",
-          "target_sha256": "603085c339e7f8a6ca6c848858b034d4377fd7bedfe95f03684d1ac3471b01ea",
+          "target_sha256": "ce14471900ade849b05b1c11743f1cef2072e1d7247e4479670672cdff4d1d53",
           "provenance": "Independently authored bounded local/YouTube window planning and canonical job continuation from pinned requirements; no external code, assets, weights or runtime copied/imported."
         },
         {
@@ -4118,7 +4118,7 @@
       "implementations": [
         {
           "target_path": "src/video_research_mcp/client.py",
-          "target_sha256": "a4376ebc141fbbc4b09850d3a977aa07a040c6e8861f089c571d53c48b45ecf0"
+          "target_sha256": "7c70a20828ecac3ee132e961a128d7b2a8d1527e7ccc1741613567c4cfebba52"
         },
         {
           "target_path": "src/video_research_mcp/execution_budget.py",
@@ -4544,7 +4544,7 @@
         },
         {
           "target_path": "src/video_research_mcp/client.py",
-          "target_sha256": "a4376ebc141fbbc4b09850d3a977aa07a040c6e8861f089c571d53c48b45ecf0",
+          "target_sha256": "7c70a20828ecac3ee132e961a128d7b2a8d1527e7ccc1741613567c4cfebba52",
           "provenance": "Own selected-account dispatch, bounded joined transport cleanup and public integration documentation; no foreign source body/dependency/weight/asset transferred."
         },
         {

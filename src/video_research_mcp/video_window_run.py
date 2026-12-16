@@ -241,9 +241,9 @@ async def _window(store, job, owner, state, item, prepared, limits):
         raise
     except Exception as error:
         item.update(status=failure_status(error, budget.calls), result=make_tool_error(error))
-        if receipt:
-            item["result"]["video_receipt"] = receipt
     finally:
+        if receipt:
+            item.setdefault("result", {})["video_receipt"] = receipt
         item["execution_usage"] = budget.report()
         reason = _submission_stop(store, job["job_id"], owner)
         if reason and not any(call["kind"] == "generate_content" for call in budget.calls):

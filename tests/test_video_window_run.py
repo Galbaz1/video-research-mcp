@@ -358,6 +358,9 @@ async def test_interrupted_generation_remains_unknown_and_never_resubmits(scenar
         await task
     retained = await execute_windows(plan, bounds(), job_id="interrupted")
     assert retained["status"] == "partial" and retained["unknown_windows"] == [0]
+    receipt = retained["windows"][0]["result"]["video_receipt"]
+    assert receipt["requested_model"] == plan["runtime"]["model"]
+    assert receipt["usage"] is None and receipt["elapsed_seconds"] >= 0
     assert retained["remaining_windows"] == [1, 2] and retained["continuation_token"] is None
     assert (
         retained["run_usage"]["provider_calls"] == 2
