@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from ..errors import make_tool_error
 from ..execution_budget import ExecutionBudget
+from ..job_execution import job_submission
 from ..models.execution import ExecutionLimits
 from .video_core import analyze_video
 from .video_plan import bounded_contents
@@ -34,7 +35,7 @@ async def execute_bounded_video(
         contents = bounded_contents(plan, instruction, limits)
         source = plan["remote_payloads"][0]["source"]
         local = source["kind"] == "local_file"
-        with budget.activate():
+        with budget.activate(), job_submission():
             result = await analyze_video(
                 contents,
                 instruction=instruction,
@@ -42,6 +43,7 @@ async def execute_bounded_video(
                 source_label=source["path"] if local else source["uri"],
                 output_schema=output_schema,
                 thinking_level=thinking_level,
+                model=plan["models"][0],
                 use_cache=False,
                 local_filepath=source["path"] if local else "",
             )
@@ -51,6 +53,8 @@ async def execute_bounded_video(
             )
     except Exception as exc:
         result = make_tool_error(exc)
+        if any(call["kind"] == "generate_content" for call in budget.calls):
+            result.update(retryable=False, hint="Check execution_usage before any new submission.")
     result["execution_usage"] = budget.report()
     result["cache_effects"] = cache_bypass_effects(False)
     return result

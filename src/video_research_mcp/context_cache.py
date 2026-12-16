@@ -209,7 +209,7 @@ async def refresh_ttl(cache_name: str) -> bool:
 def lookup(content_id: str, model: str) -> str | None:
     """Synchronous registry check — no API call."""
     _load_registry()
-    return _registry.get((content_id, model))
+    return _registry.get((content_id, model)) if supports_explicit_cache(model) else None
 
 
 def invalidate_content(content_id: str) -> int:

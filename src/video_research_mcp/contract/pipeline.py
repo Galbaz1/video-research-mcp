@@ -98,6 +98,7 @@ async def run_strict_pipeline(
     report_language: str = "en",
     coverage_min_ratio: float = 0.90,
     metadata_context: str | None = None,
+    model: str | None = None,
 ) -> dict:
     """Run the strict contract pipeline: analyze → render → quality gate.
 
@@ -110,6 +111,7 @@ async def run_strict_pipeline(
         report_language: ISO 639-1 language code.
         coverage_min_ratio: Minimum coverage ratio for quality gate.
         metadata_context: Optional YouTube metadata context.
+        model: Per-request choice for all three stages.
 
     Returns:
         Dict with analysis results, artifact paths, and quality report.
@@ -129,17 +131,20 @@ async def run_strict_pipeline(
             contents, metadata_part
         ]
 
+    receipts = {"analysis": {}, "strategy": {}, "concept_map": {}}
+
     # Stage 1: Main analysis
     try:
         analysis_model = await GeminiClient.generate_structured(
             analysis_contents,
-            schema=StrictVideoResult,
+            schema=StrictVideoResult, model=model, stream=True,
+            video_receipt=receipts["analysis"],
             thinking_level=thinking_level,
             system_instruction=_ANALYSIS_SYSTEM_INSTRUCTION,
         )
         analysis = analysis_model.model_dump(mode="json")
     except Exception as exc:
-        return make_tool_error(exc)
+        return {**make_tool_error(exc), "retryable": False, "video_receipt": receipts}
 
     # Stage 2+3: Strategy report + concept map (parallel)
     key_points_text = "\n".join(f"- {p}" for p in analysis.get("key_points", []))
@@ -158,10 +163,12 @@ async def run_strict_pipeline(
 
     try:
         strategy_task = asyncio.create_task(GeminiClient.generate_structured(
-            strategy_prompt, schema=StrategyReport, thinking_level="medium"
+            strategy_prompt, schema=StrategyReport, thinking_level="medium", model=model,
+            stream=True, video_receipt=receipts["strategy"],
         ))
         concept_task = asyncio.create_task(GeminiClient.generate_structured(
-            concept_prompt, schema=ConceptMap, thinking_level="medium"
+            concept_prompt, schema=ConceptMap, thinking_level="medium", model=model,
+            stream=True, video_receipt=receipts["concept_map"],
         ))
         try:
             strategy_model, concept_model = await asyncio.gather(strategy_task, concept_task)
@@ -179,7 +186,7 @@ async def run_strict_pipeline(
         strategy = strategy_model.model_dump(mode="json")
         concept_map = concept_model.model_dump(mode="json")
     except Exception as exc:
-        return make_tool_error(exc)
+        return {**make_tool_error(exc), "retryable": False, "video_receipt": receipts}
 
     # Stage 4: Render artifacts to temp dir
     try:
@@ -227,7 +234,8 @@ async def run_strict_pipeline(
                 "error": "Quality gates failed",
                 "category": ErrorCategory.QUALITY_GATE_FAILED.value,
                 "hint": "Review quality report for specific failures.",
-                "retryable": True,
+                "retryable": False,
+                "video_receipt": receipts,
                 "quality_report": quality_report.model_dump(mode="json"),
                 "analysis": analysis,
             }
@@ -249,11 +257,12 @@ async def run_strict_pipeline(
     except Exception as exc:
         shutil.rmtree(tmp_dir, ignore_errors=True)
         shutil.rmtree(output_dir, ignore_errors=True)
-        return make_tool_error(exc)
+        return {**make_tool_error(exc), "retryable": False, "video_receipt": receipts}
 
     return {
         "analysis": analysis,
         "strategy": strategy,
+        "video_receipt": receipts,
         "concept_map": concept_map,
         "artifacts": final_paths,
         "quality_report": quality_report.model_dump(mode="json"),

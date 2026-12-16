@@ -207,6 +207,7 @@ async def _generate_window(plan, item, prepared):
         source_label=source.get("uri") or source["path"],
         output_schema=request["output_schema"],
         thinking_level=request["thinking_level"],
+        model=plan["runtime"]["model"],
         use_cache=False,
         local_filepath=source.get("path", ""),
     )

@@ -155,8 +155,13 @@ async def test_two_call_partial_restart_and_idempotent_child(scenario):
     """GIVEN two calls WHEN continued THEN covered results survive and repeated token never sends."""
     source, request, client = scenario
     first_limits = bounds(max_calls=2, max_windows=2)
+    request = request.model_copy(update={"model": "gemini-4-neon", "thinking_level": "high"})
     plan = plan_windows(request, first_limits)
     parent = await execute_windows(plan, first_limits, job_id="parent")
+    assert parent["runtime"]["model"] == "gemini-4-neon"
+    other = plan_windows(request.model_copy(update={"model": "gemini-4-carbon"}), bounds())
+    with pytest.raises(ValueError, match="Continuation source/request/model"):
+        await execute_windows(other, bounds(), continuation_token="parent")
     assert parent["status"] == "partial" and parent["continuation_token"] == "parent"
     assert parent["covered_windows"] == [0] and parent["remaining_windows"] == [1, 2]
     assert parent["run_usage"]["provider_calls"] == 2
@@ -183,6 +188,8 @@ async def test_two_call_partial_restart_and_idempotent_child(scenario):
         and child["execution_usage"]["provider_calls"] == 6
     )
     assert child["windows"][0] == parent["windows"][0]
+    for method in (client.aio.models.count_tokens, client.aio.models.generate_content):
+        assert [call.kwargs["model"] for call in method.call_args_list] == ["gemini-4-neon"] * 3
     assert client.aio.models.generate_content.await_count == 3
     with pytest.raises(ValueError, match="binding differs"):
         await execute_windows(plan, bounds(), continuation_token="parent")

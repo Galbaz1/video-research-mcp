@@ -127,7 +127,7 @@ class TestGetOrCreate:
         assert result is None
         assert ("abc", "gemini-pro") not in cc_mod._registry
 
-    @pytest.mark.parametrize("model", ["gemini-4-carbon", "models/gemini-4-argon"])
+    @pytest.mark.parametrize("model", ["gemini-4-carbon", "models/gemini-4-argon", "gemini-4-neon", "models/gemini-4-carbon-1216"])
     async def test_implicit_cache_only_model_skips_create(self, model):
         """GIVEN a Gemini 4 model WHEN get_or_create called THEN no caches.create is sent."""
         mock_client = MagicMock()

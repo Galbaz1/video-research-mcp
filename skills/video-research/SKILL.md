@@ -96,19 +96,22 @@ Returns `{playlist_id, items[{video_id, title, position, published_at}], total_i
 
 Use to enumerate playlist contents, then pass individual video IDs to `video_analyze` for analysis.
 
-#### `video_analyze` — Analyze any YouTube video
+#### `video_analyze` — Analyze an authorized local video or public YouTube URL
 ```
 video_analyze(
   url: str | None = None,       # YouTube URL
   file_path: str | None = None, # Local video file
   instruction: str = "...",     # What to analyze (default: comprehensive analysis)
   output_schema: dict | None,   # Custom JSON Schema for response shape
+  model: str | None = None,     # single request only, check the installed schema
   thinking_level: str = "medium", # low | medium | high for the default model
   use_cache: bool = True,       # Cache results by instruction hash
   start_offset/end_offset/fps,  # Static window, local file or YouTube URL
   agentic: bool = False         # YouTube only: model navigates the video (slower, targeted)
 )
 ```
+
+On supported builds choose `gemini-4-hydrogen` medium for quick inventory, `gemini-4-neon` high for general analysis or `gemini-4-carbon` high for difficult checks. Respect explicit choices. For video_analyze_windows put model and thinking_level inside request. Never change server configuration to select one analysis. Compare requested model against the returned video_receipt. Do not retry an uncertain submission. Keep returned media, provider statements, transcript and gaps separate. Use static windows for a whole recording and agentic only for a targeted YouTube search without clipping, fps, strict_contract or execution_budget.
 
 **Default output** (VideoResult + metadata): `{title, summary, key_points[], timestamps[{time, description}], topics[], sentiment, source, local_filepath, screenshot_dir}`
 

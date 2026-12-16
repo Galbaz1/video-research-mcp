@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, model_validator
 
+from ..types import VideoModel
+
 
 class WindowRunLimits(BaseModel):
     """Bound count/generation transmissions; File API preparation is separate."""
@@ -39,6 +41,7 @@ class WindowAnalysisRequest(BaseModel):
     fps: float | None = Field(default=None, gt=0, le=30, strict=True, allow_inf_nan=False)
     output_schema: dict | None = None
     thinking_level: str = "medium"
+    model: VideoModel | None = None
 
     @model_validator(mode="after")
     def validate_interval(self) -> WindowAnalysisRequest:

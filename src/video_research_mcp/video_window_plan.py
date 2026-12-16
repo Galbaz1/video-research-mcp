@@ -25,18 +25,19 @@ def fingerprint(value) -> str:
     return hashlib.sha256(raw.encode()).hexdigest()
 
 
-def runtime_settings(thinking_level: str) -> dict:
+def runtime_settings(thinking_level: str, model: str | None = None) -> dict:
     """Bind the current model/account and actual generation settings without secrets."""
     cfg = get_config()
+    model = model or cfg.default_model
     thinking = _resolve_thinking_level(thinking_level)
-    validate_model_thinking(cfg.default_model, thinking)
+    validate_model_thinking(model, thinking)
     return {
         "account_scope": account_scope(),
-        "model": cfg.default_model,
+        "model": model,
         "thinking_level": thinking,
         "configured_temperature": cfg.default_temperature,
         "effective_temperature": cfg.default_temperature
-        if supports_sampling(cfg.default_model)
+        if supports_sampling(model)
         else None,
     }
 
@@ -116,11 +117,13 @@ def plan_windows(request: WindowAnalysisRequest, limits: WindowRunLimits) -> dic
     selection = request.model_copy(
         update={"file_path": source.get("path"), "url": source.get("uri")}
     ).model_dump(mode="json")
+    if request.model is None:
+        selection.pop("model")  # Keep existing frozen requests usable for continuation.
     schema = request.output_schema or VideoResult.model_json_schema()
     plan = {
         "request": selection,
         "source": source,
-        "runtime": runtime_settings(request.thinking_level),
+        "runtime": runtime_settings(request.thinking_level, request.model),
         "response_schema": schema,
         "schema_sha256": fingerprint(schema),
         "prompt_preamble_sha256": fingerprint(
@@ -163,7 +166,7 @@ def validate_plan(plan: dict) -> None:
         raise ValueError("Window response schema differs from the frozen request")
     if _windows(request, plan["fps"]) != plan["windows"]:
         raise ValueError("Window selection differs from the frozen source interval")
-    if runtime_settings(request.thinking_level) != plan["runtime"]:
+    if runtime_settings(request.thinking_level, request.model) != plan["runtime"]:
         raise ValueError("Window account/model/settings changed")
     if _source(request) != plan["source"]:
         raise ValueError("Window original source changed or became unavailable")

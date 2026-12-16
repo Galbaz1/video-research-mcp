@@ -200,3 +200,18 @@ async def test_unsupported_upload_and_strict_modes_are_concrete_plan_blockers(
     assert "strict artifacts require a separate plan" in strict["error"]
     client.aio.models.count_tokens.assert_not_awaited()
     client.aio.models.generate_content.assert_not_awaited()
+
+
+async def test_selected_model_timeout_is_single_attempt(sdk_transport):
+    client, optimizer, _, _ = sdk_transport
+    client.aio.models.generate_content.side_effect = TimeoutError("deadline")
+    result = await video_analyze(
+        url=URL, model="gemini-4-hydrogen", thinking_level="medium",
+        execution_budget=budget(max_calls=4, max_windows=4, max_frames=4), output_schema=SCHEMA,
+    )
+    assert result["retryable"] is False
+    assert result["execution_usage"]["provider_calls"] == 2
+    for method in (client.aio.models.count_tokens, client.aio.models.generate_content):
+        method.assert_awaited_once()
+        assert method.call_args.kwargs["model"] == "gemini-4-hydrogen"
+    optimizer.assert_not_awaited()
